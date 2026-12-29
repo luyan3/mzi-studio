@@ -1,5 +1,7 @@
 # MZI Studio
 
+**[Launch the mesh · 在线调控光路](https://luyan3.github.io/mzi-studio/)**
+
 Steer a coherent beam through a **6 × 6 mesh of Mach–Zehnder interferometers**. Tune one phase, watch both arms of each cell, and see how the complex field at any output changes.
 
 一个可以离线运行的硅光干涉仪实验台。调节 15 个 MZI 的相位，观察相干干涉、端口功率和分光误差对光路的影响。[中文上手指南](#中文上手指南)
