@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151c">
+  <meta name="description" content="Run a 6×6 silicon photonic interferometer mesh locally. Trace fields, tune MZIs and steer a coherent input to any output.">
+  <title>MZI Studio · Silicon photonics</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="mesh.js"></script>
+  <script defer src="view.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap masthead">
+      <div class="wordmark"><img src="mark.svg" width="38" height="38" alt="">MZI Studio</div>
+      <div class="tagline" data-i="tagline"></div>
+      <nav>
+        <button id="guide" data-icon="help"><span class="hide-small" data-i="guide"></span></button>
+        <button id="language"></button>
+        <span class="divider"></span>
+        <button id="load" data-icon="upload"><span class="hide-small" data-i="load"></span></button>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+        <button id="save" class="outlined" data-icon="download"><span data-i="save"></span></button>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="toolbar">
+      <h1><span data-i="title"></span> <small>6 × 6</small></h1>
+      <div class="tools">
+        <label class="select preset" data-icon="layers">
+          <select id="preset">
+            <option value="interference" data-i="interference"></option>
+            <option value="balanced" data-i="balanced"></option>
+            <option value="bar" data-i="barPreset"></option>
+            <option value="cross" data-i="crossPreset"></option>
+            <option value="random" data-i="random"></option>
+            <option value="custom" data-i="custom" disabled></option>
+          </select>
+        </label>
+        <button id="shuffle" class="outlined" data-icon="shuffle"></button>
+        <span class="divider"></span>
+        <button id="undo" data-icon="undo" disabled></button>
+        <button id="reset" data-icon="reset"></button>
+      </div>
+    </div>
+    <div class="workspace">
+      <section class="panel viewport">
+        <div class="viewbar">
+          <div class="tabs">
+            <button id="flow" data-icon="mesh"><span data-i="flow"></span></button>
+            <button id="matrix" data-icon="matrix"><span data-i="matrix"></span></button>
+            <button id="scan" data-icon="wave"><span data-i="scan"></span></button>
+          </div>
+          <div class="scope-tools">
+            <button id="device" data-icon="device"><span id="ratio"></span></button>
+            <button id="motion"></button>
+          </div>
+        </div>
+        <div id="plot"></div>
+        <div id="legend"></div>
+      </section>
+      <section class="panel phase">
+        <div class="paneltitle">
+          <h2 data-i="phaseTitle"></h2>
+          <div class="stepper">
+            <button id="prev" data-icon="prev"></button>
+            <strong id="selected"></strong>
+            <button id="next" data-icon="next"></button>
+          </div>
+        </div>
+        <div class="tuning">
+          <div class="slider">
+            <div>
+              <label for="theta"><b>θ</b><span data-i="theta"></span></label>
+              <label class="numeric"><input id="thetaNum" inputmode="decimal" type="number" min="0" max="360" step="any">°</label>
+            </div>
+            <input type="range" id="theta" min="0" max="360" step="0.1">
+          </div>
+          <div class="slider">
+            <div>
+              <label for="phi"><b>φ</b><span data-i="phi"></span></label>
+              <label class="numeric"><input id="phiNum" inputmode="decimal" type="number" min="0" max="360" step="any">°</label>
+            </div>
+            <input type="range" id="phi" min="0" max="360" step="0.1">
+          </div>
+          <div class="quick">
+            <button id="cross" data-icon="cross"><span data-i="cross"></span></button>
+            <button id="split" data-icon="split">50/50</button>
+            <button id="bar" data-icon="bar"><span data-i="bar"></span></button>
+          </div>
+          <div class="splitting">
+            <div class="spread">
+              <span><span data-i="bar"></span> <strong id="barPower"></strong></span>
+              <span><span data-i="cross"></span> <strong id="crossPower"></strong></span>
+            </div>
+            <div class="meter"><div id="fraction"></div></div>
+          </div>
+          <div id="lanes"></div>
+        </div>
+      </section>
+      <section class="panel readouts">
+        <div class="paneltitle">
+          <h2 data-i="outputs"></h2>
+          <div class="sum">∑ <span id="total"></span></div>
+          <button id="csv" data-icon="download">CSV</button>
+        </div>
+        <div id="meters"></div>
+      </section>
+      <section class="panel route">
+        <div class="paneltitle">
+          <h2 data-i="route"></h2>
+          <span data-icon="route"></span>
+        </div>
+        <div class="routebox">
+          <div class="ports">
+            <label class="select"><select id="source"></select></label>
+            <span data-icon="arrow"></span>
+            <label class="select"><select id="target"></select></label>
+          </div>
+          <div class="spread efficiency">
+            <span data-i="efficiency"></span>
+            <strong id="score"></strong>
+          </div>
+          <button id="tune" class="primary" data-icon="target"><span data-i="tune"></span></button>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <div><i></i><span data-i="model"></span></div>
+      <span data-i="hint"></span>
+    </footer>
+  </main>
+  <dialog id="help">
+    <div class="paneltitle"><h2 data-i="guide"></h2><button data-icon="close" data-close></button></div>
+    <div id="instructions"></div>
+  </dialog>
+  <dialog id="settings">
+    <div class="paneltitle"><h2 data-i="device"></h2><button data-icon="close" data-close></button></div>
+    <div class="dialogbox">
+      <p data-i="deviceInfo"></p>
+      <div class="slider">
+        <div><label for="k" data-i="coupling"></label><strong id="kValue"></strong></div>
+        <input type="range" min="35" max="65" step="0.1" id="k">
+      </div>
+      <div class="spread">
+        <button class="outlined" id="ideal" data-i="ideal"></button>
+        <button class="primary" data-close data-i="done"></button>
+      </div>
+    </div>
+  </dialog>
+  <div id="feedback" role="status"></div>
+</body>
+</html>
