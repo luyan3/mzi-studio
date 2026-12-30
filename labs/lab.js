@@ -90,8 +90,8 @@ $("#index h2").textContent = text("Choose an experiment", "选择实验");
 $("#language").textContent = text("中文", "English");
 $("#language").lang = zh ? "en" : "zh";
 $("footer span").textContent = text(
-  "Eight open-source teaching models. All spectra and layouts are simulated examples.",
-  "八项开源教学实验。光谱和版图均为模拟示例。");
+  "Eight teaching experiments and three tools. Check private designs locally.",
+  "八项教学实验与三个检查工具。涉及私有设计时，请在本机离线检查。");
 $("#source").textContent = text("Source on GitHub", "GitHub 源码");
 
 const mobile = matchMedia("(max-width: 880px)");
@@ -125,7 +125,7 @@ function select(i, userAction = true) {
   $("#language").href = "?lang=" + (zh ? "en" : "zh") + "#" + item.id;
   placePanel();
   if (userAction) history.replaceState(null, "", "#" + item.id);
-  if (mobile.matches && (userAction || url.hash)) buttons[i].scrollIntoView({block: "start"});
+  if (mobile.matches && (userAction || (url.hash && url.hash !== "#checks"))) buttons[i].scrollIntoView({block: "start"});
 }
 
 const buttons = experiments.map((item, i) => {
@@ -149,3 +149,28 @@ const buttons = experiments.map((item, i) => {
 
 mobile.addEventListener("change", placePanel);
 select(current, false);
+
+$("#checks h2").textContent = text("Layout and simulation checks", "版图与仿真检查工具");
+for (const [title, en, cn] of [
+  ["CellClash", "Before merging two layouts, see which shared cell names hide a changed label or a 40 nm shift in a waveguide.",
+   "合并版图前检查同名单元。看一条波导移动 40 nm 后的差异，也能查到图形重合但端口标签不同的单元。"],
+  ["CMLCheck", "Find missing compact model names in a SiEPIC ring modulator. Review each DevRec label and export the mapping as CSV.",
+   "用 SiEPIC 环形调制器示例找出缺失的紧凑模型名，逐项确认 DevRec 标签并导出映射表。"],
+  ["FluxPair", "Compare two Meep flux monitors. Lower the reference threshold to see how weak input at the band edges affects the transmission ratio.",
+   "比较 Meep 两次运行的透射监测面。调低参考通量阈值，观察波段边缘的弱信号怎样影响透射率。"]
+]) {
+  const id = title.toLowerCase();
+  const block = document.createElement("div");
+  const heading = document.createElement("h3");
+  const demo = document.createElement("a");
+  demo.href = host + id + "/" + (id === "cellclash" ? "" : "?lang=" + lang);
+  demo.textContent = title + " ↗";
+  heading.append(demo);
+  const task = document.createElement("p");
+  task.textContent = text(en, cn);
+  const source = document.createElement("a");
+  source.href = "https://github.com/luyan3/" + id;
+  source.textContent = text("Source and CLI", "源码与命令行用法");
+  block.append(heading, task, source);
+  $("#checks>div").append(block);
+}
