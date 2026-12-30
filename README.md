@@ -1,6 +1,6 @@
 # MZI Studio
 
-[Open MZI Studio](https://luyan3.github.io/mzi-studio/)　[中文上手指南](#中文上手指南)
+[Open MZI Studio](https://luyan3.github.io/mzi-studio/)　[中文上手指南](#中文上手指南) · [8 photonics labs · 硅光实验手册](https://luyan3.github.io/mzi-studio/labs/#mzi-studio)
 
 Input I3 is on. Follow its light to O5, then drag M07 left or right. A single phase shifter changes where power goes in this **6 × 6 mesh of Mach–Zehnder interferometers**.
 

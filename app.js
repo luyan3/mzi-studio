@@ -83,7 +83,8 @@
   ];
   const narrow = matchMedia("(max-width: 730px)");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let language = navigator.language.toLowerCase().startsWith("zh") ? 1 : 0;
+  const requested = new URLSearchParams(location.search).get("lang");
+  let language = /^zh/i.test(requested || navigator.language) ? 1 : 0;
   const t = key => labels[key][language];
   let config = Mesh.preset("interference");
   let preset = "interference", selected = 6, tab = "flow", key = "theta", motion = false;
