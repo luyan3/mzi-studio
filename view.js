@@ -36,177 +36,182 @@ const View = (() => {
   const interactive = (what, i, name, pressed = false) =>
     `<g tabindex="0" role="button" data-action="${what}" data-id="${i}" aria-label="${name}" aria-pressed="${pressed}"><title>${name}</title>`;
 
-  function flow({ config, result, selected, motion, vertical, t }) {
-    // In the narrow layout transpose all geometry. Text is placed separately
-    // so the labels remain upright in both orientations.
-    const width = 904, height = 428, start = 80, pitch = 124;
-    const rail = i => 54 + 64 * i;
-    const pt = (x, y) => vertical ? [y, x * .73] : [x, y];
-    const txt = (x, y, ...args) => label(...pt(x, y), ...args);
-    const rect = (x, y, w, h, attrs) => {
-      const [a, b] = pt(x, y);
-      const [c, d] = pt(w, h);
-      return `<rect x="${a}" y="${b}" width="${c}" height="${d}" ${attrs}/>`;
+
+  function flow({config, result, selected, motion, vertical, t, W, H}) {
+    const w = vertical ? H : W, h = vertical ? W : H;
+    const start = vertical ? 45 : 64, exit = vertical ? 15 : 35;
+    const step = (w - start - exit) / 6, spacing = h / 6;
+    // Layout coordinates follow propagation. Transpose the geometry on phones.
+    const pt = (x,y) => vertical ? [y,x] : [x,y];
+    const xy = (x,y) => pt(x,y).map(v=>+v.toFixed(2)).join(" ");
+    const box = (cx,cy,a,b,r,attrs) => {
+      const [x,y] = pt(cx-a/2,cy-b/2), [width,height] = pt(a,b);
+      return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${r}" ${attrs}/>`;
     };
-    let under = "", guides = "", marks = "", panel = "";
-    function trace(d, field, offset) {
-      const p = Mesh.power(field);
-      guides += `<path class="trace" d="${d}" stroke="#334353" stroke-width="2.4"/>`;
-      if (p < 1e-10) return;
-      const intensity = p ** 0.32;
-      const w = 1.6 + 2.6 * intensity;
-      guides += `<path class="trace" d="${d}" stroke="#33eac4" stroke-width="${w + 4}" opacity="${0.09 + intensity * .16}" filter="url(#glow)"/>
-        <path class="trace" d="${d}" stroke="#58ffe0" stroke-width="${w}" opacity="${0.21 + intensity * .79}"/>`;
-      if (motion && p > .002) {
-        guides += `<path class="trace pulse" d="${d}" stroke="#e1fff7" stroke-width="2" stroke-dasharray="3 69" opacity="${.1 + intensity * .85}" style="animation-delay:-${(offset % 72) * 1.9 / 72}s"/>`;
+    let ground = "", lit = "", filaments = "", labels = "", points = "";
+    function wire(path, field, distance) {
+      const power = Mesh.power(field);
+      ground += `<path class="trace" d="${path}" stroke="#725575" stroke-width="${vertical ? 2 : 2.8}"/>`;
+      if (power < 1e-11) return;
+      const amount = power ** .32;
+      const sw = (vertical ? .84 : 1) * (1.45 + 4.4 * amount);
+      const alpha = Math.min(1,.15+1.29*amount);
+      lit += `<path class="trace" d="${path}" stroke="#ff854d" stroke-width="${sw+4}" opacity="${.51*amount}"/>`;
+      filaments += `<path class="trace" d="${path}" stroke="#ff8454" stroke-width="${sw}" opacity="${alpha}"/>
+        <path class="trace" d="${path}" stroke="#fff1bc" stroke-width="${sw*.62}" opacity="${amount}"/>`;
+      if (motion && power > .003) {
+        points += `<path class="spark trace" d="${path}" stroke="#fffef5" stroke-width="2.5" opacity="${.2+amount}" stroke-dasharray="4 92" style="animation-delay:-${((96-distance%96)*2.1/96).toFixed(2)}s"/>`;
       }
     }
-    const line = (x, y, length) => `M${pt(x,y)} l${pt(length,0)}`;
-    for (let row = 0; row < Mesh.size; row++) {
-      const y = rail(row);
-      trace(line(47, y, start - 47), result.states[0][row], 0);
-      trace(line(width - start, y, start - 47), result.out[row], 33 + 6 * 156);
-      for (const key of ["source", "target"]) {
-        const first = key === "source";
-        const x = first ? 32 : width - 32;
-        const chosen = row === config[key];
-        const name = t(key) + " " + (row + 1) + (first ? "" : " · " + percent(Mesh.power(result.out[row])));
-        panel += interactive(key, row, name, chosen);
-        panel += rect(x - 23, y - 24, 46, 48, 'rx="10" class="hit" fill="transparent"');
-        panel += rect(x - 16, y - 18, 32, 36, `rx="9" fill="${chosen ? "#60efd0" : "#17212d"}" stroke="${chosen ? "#96ffe9" : "#344250"}"`);
-        panel += txt(x, y + (vertical ? 0 : 1), (first ? "I" : "O") + (row + 1), chosen ? "dark" : "bold") + "</g>";
-      }
+    const radius = vertical ? 15 : W>870 ? 18 : 16;
+    const sourceX = radius+2;
+    const rail = i => spacing*(i+.5);
+    const line = (x,y,dx) => `M${xy(x,y)} L${xy(x+dx,y)}`;
+    for (let i=0; i<6; i++) {
+      const y = rail(i);
+      wire(line(sourceX,y,start-sourceX),result.states[0][i],0);
+      wire(line(w-exit,y,exit),result.out[i],w-exit);
+      const active = config.source===i;
+      labels += interactive("source",i,t("source")+" "+(i+1),active) +
+        `<circle cx="${pt(sourceX,y)[0]}" cy="${pt(sourceX,y)[1]}" r="${radius}" stroke="${active?"#ffea9f":"#775980"}" fill="${active?"#ffea9f":"#2d1836"}"/>` +
+        box(sourceX,y,39,40,18,'class="hit" fill="transparent"') +
+        label(...pt(sourceX,y+0.5),"I"+(i+1),active?"dark":"strong") + "</g>";
     }
-    if (!vertical) {
-      panel += label(32, 17, "IN", "heading") + label(width - 32, 17, "OUT", "heading");
-    }
-    Mesh.layers.forEach((layer, l) => {
-      const x = start + l * pitch;
-      if (!vertical) panel += label(x + pitch / 2, 17, "0" + (l + 1), "heading");
-      if (l % 2) {
-        for (const row of [0, 5]) trace(line(x, rail(row), pitch), result.states[l][row], 33 + 156 * l);
-      }
-      for (const { index, top } of layer) {
-        const y = rail(top) + 32;
-        const active = index === selected;
-        const live = result.arms[index].some(z => Mesh.power(z) > 1e-10);
-        const { theta, phi } = config.phases[index];
-        if (active) under += rect(x + 4, y - 43, 116, 86, 'rx="14" fill="#33291f" fill-opacity=".62" stroke="#df9e59" stroke-width="1.4"');
-        const p = (dx, dy) => pt(x + dx, y + dy);
-        for (let lane = 0; lane < 2; lane++) {
-          const sign = lane === 0 ? -1 : 1;
-          const upper = 32 * sign, gap = 4 * sign, arm = 18 * sign;
-          const input = result.states[l][top + lane];
-          const output = result.states[l + 1][top + lane];
-          const offset = 33 + 156 * l;
-          trace(`M${p(0,upper)} C${p(16,upper)} ${p(10,gap)} ${p(26,gap)}`, input, offset);
-          trace(`M${p(26,gap)} C${p(38,gap)} ${p(33,arm)} ${p(47,arm)}
-            L${p(77,arm)} C${p(91,arm)} ${p(86,gap)} ${p(98,gap)}`, result.arms[index][lane], offset + 40);
-          trace(`M${p(98,gap)} C${p(114,gap)} ${p(108,upper)} ${p(124,upper)}`, output, offset + 116);
+    Mesh.layers.forEach((layer,l)=>{
+      const left = start + step*l;
+      if (l%2) for (const i of [0,5]) wire(line(left,rail(i),step),result.states[l][i],left);
+      for (const {index,top} of layer) {
+        const y=(top+1)*spacing, center=left+step/2;
+        const active=index===selected;
+        const {theta,phi}=config.phases[index];
+        const live=result.arms[index].some(z=>Mesh.power(z)>1e-10);
+        const reach = Math.min(spacing*.34, vertical ? 25 : 35);
+        const a = (u,v)=>xy(left+u*step,y+v);
+        for (let i=0;i<2;i++) {
+          const sign=i?1:-1, pos=spacing*sign/2, gap=sign*(vertical ? 2.7:3.8), arm=sign*reach;
+          wire(`M${a(0,pos)} C${a(.11,pos)} ${a(.07,gap)} ${a(.18,gap)}`,result.states[l][top+i],left);
+          wire(`M${a(.18,gap)} C${a(.30,gap)} ${a(.26,arm)} ${a(.39,arm)} L${a(.61,arm)} C${a(.74,arm)} ${a(.70,gap)} ${a(.82,gap)}`,result.arms[index][i],left+.18*step);
+          wire(`M${a(.82,gap)} C${a(.93,gap)} ${a(.89,pos)} ${a(1,pos)}`,result.states[l+1][top+i],left+.82*step);
         }
-        for (const dx of [26,98]) {
-          marks += rect(x + dx - 3, y - 8, 6, 16,
-            `rx="2.5" fill="${live ? "#235e56" : "#27323e"}" stroke="${live ? "#81edd6" : "#536173"}"`);
-        }
-        // A thin gold strip marks the internal phase shifter in each MZI.
-        marks += rect(x + 50, y - 25, 24, 3, `rx="1.5" fill="${active ? "#ffc278" : live ? "#947750" : "#4a4a47"}"`);
-        const description = `${id(index)} · θ ${+theta.toFixed(2)}° · φ ${+phi.toFixed(2)}°`;
-        panel += interactive("cell", index, description, active);
-        panel += rect(x + 3, y - 43, 118, 86, 'rx="14" class="hit" fill="transparent"');
-        panel += txt(x + 62, y + (vertical ? 0 : 1), vertical ? index + 1 : id(index), active ? "warm" : live ? "bold" : "") + "</g>";
+        const tag = `${id(index)}, θ ${+theta.toFixed(2)}°, φ ${+phi.toFixed(2)}°`;
+        labels += interactive("cell",index,tag,active);
+        if (active) labels += box(center,y,vertical?23:Math.min(58,step*.47),
+          vertical?Math.min(2*reach-6,42):26,15,'fill="#ffea9f"');
+        labels += label(...pt(center,y+0.7), vertical && spacing<66 ? index+1 : id(index),
+          active?"dark":live?"strong":"");
+        labels += box(center,y,step*.88,spacing*1.25,10,'class="hit" fill="transparent"')+"</g>";
       }
     });
-    const svg = `<svg class="circuit" viewBox="0 0 ${pt(width,height).join(" ")}" aria-label="${t("flow")}">
-      <defs><filter id="glow" x="0" y="0" width="100%" height="100%" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="4"/></filter></defs>
-      ${under}${guides}${marks}${panel}</svg>`;
-    const legend = `<span><i class="active"></i>${t("light")}</span><span><i></i>${t("dark")}</span>
-      <span><i class="chosen"></i>${t("choice")}</span><span class="tail">${t("flowHint")}</span>`;
-    return { svg, legend };
+    const svg = `<svg class="circuit" width="100%" height="100%" viewBox="0 0 ${W} ${H}" role="group" aria-label="${t("flow")}">
+      <defs><filter id="halo" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${vertical?3:5}"/></filter></defs>
+      ${ground}<g filter="url(#halo)">${lit}</g>${filaments}${points}${labels}</svg>`;
+    return { svg, legend: t(vertical?"flowMobile":"flowHint") };
   }
 
-  function matrix({ config, vertical, t }) {
-    const u = Mesh.transfer(config);
-    const dx = vertical ? 66 : 92, dy = vertical ? 66 : 59;
-    let body = "";
-    u.forEach((row, i) => {
-      const y = 48 + dy * i, x = 52 + dx * i;
-      body += label(x + dx/2, 24, "I" + (i + 1), config.source === i ? "bright" : "heading");
-      body += label(25, y + dy/2, "O" + (i + 1), config.target === i ? "bright" : "heading");
-      row.forEach((z, j) => {
-        const edge = 52 + dx * j;
-        const p = Mesh.power(z);
-        const chosen = config.source === j && config.target === i;
-        body += interactive("pair", i * Mesh.size + j, `I${j+1} → O${i+1} · ${percent(p)} · ${argument(z)}`, chosen);
-        body += `<rect x="${edge}" y="${y}" width="${dx-4}" height="${dy-4}" rx="6" fill="#56eace" opacity="${.05+.95*Math.sqrt(p)}"/>
-          <rect x="${edge}" y="${y}" width="${dx-4}" height="${dy-4}" rx="6" class="hit" fill="transparent" stroke="${chosen ? "#ffbe73" : "none"}" stroke-width="2.5"/>`;
-        body += label(edge + dx/2 - 2, y + dy/2, percent(p,1), p > .22 ? "dark" : "bold") + "</g>";
-      });
-    });
-    const z = u[config.target][config.source];
-    const x = vertical ? 16 : 636, y = vertical ? 478 : 108;
-    const path = `I${config.source+1} → O${config.target+1}`;
-    body += label(x, y, path, "warm", "start");
-    body += label(x, y+32, `U = ${z[0].toFixed(4)} ${z[1]<0?"−":"+"} ${Math.abs(z[1]).toFixed(4)}i`, "bold", "start");
-    body += label(x, y+62, `∠U = ${argument(z)}`, "bold", "start");
-    body += label(x, y+92, `|U|² = ${percent(Mesh.power(z),4)}`, "bright", "start");
-    if (!vertical) body += label(x, y+148, t("pairHint"), "heading", "start");
-    return {
-      svg: `<svg viewBox="0 0 ${vertical ? "460 600" : "904 428"}" aria-label="${t("matrix")}">${body}</svg>`,
-      legend: `<span>${t("matrixHint")}</span>`
-    };
-  }
-
-  function scan({ config, selected, key, vertical, t }) {
-    const responses = Mesh.response(config, selected, key);
-    const { peak, mean, depth } = responses[config.target];
-    const angle = config.phases[selected][key];
-    const right = vertical ? 423 : 862;
-    const bottom = vertical ? 440 : 368;
-    const left = 63, top = 64;
-    const x = a => left + a / 360 * (right-left);
-    const full = Math.max(.1, Math.ceil(Math.max(...responses.map(r => r.mean + r.depth))*10-1e-9)/10);
-    const y = p => bottom - p / full * (bottom-top);
-    let body = label(12, 25, `${id(selected)} · ${key === "theta" ? "θ" : "φ"} = ${+angle.toFixed(2)}°`, "warm", "start");
-    body += label(right, 25, `I${config.source+1} → O${config.target+1} · ${percent(responses[config.target].at(angle))}`, "bright", "end");
-    for (let i = 0; i <= 5; i++) {
-      const value = full * i / 5;
-      body += label(left-12,y(value),percent(value,0),"","end");
-      body += `<path stroke="#2b3641" d="M${left} ${y(value)} H${right}"/>`;
-    }
-    for (let a = 0; a <= 360; a += vertical ? 90 : 45) {
-      body += label(x(a),bottom+23,a+"°");
-      body += `<path stroke="#27323d" d="M${x(a)} ${top} V${bottom}"/>`;
-    }
-    const order = responses.map((_, i) => i).filter(i => i !== config.target).concat(config.target);
-    for (const i of order) {
-      const { at } = responses[i];
-      const primary = config.target === i;
-      const points = Array.from({length:181}, (_, j) => `${x(2*j)},${y(at(2*j))}`);
-      body += `<polyline fill="none" stroke="${primary ? "#65efd2" : "#53667e"}" stroke-width="${primary ? 3 : 1.5}" points="${points.join(" ")}"/>`;
-    }
-    body += `<path stroke="#ffbe73" stroke-dasharray="4 4" d="M${x(angle)} ${top} V${bottom}"/>
-      <circle cx="${x(angle)}" cy="${y(responses[config.target].at(angle))}" r="6" stroke="#0e171c" stroke-width="2" fill="#ffbe73"/>
-      <rect data-scan="${left},${right}" x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" fill="transparent" style="cursor:crosshair"/>`;
-    const tabs = ["theta","phi"].map((k,i) =>
-      `<button data-key="${k}" aria-pressed="${key===k}" class="${key===k?"on":""}">${i?"φ":"θ"} · ${id(selected)}</button>`).join("");
-    const hint = peak === null ? t("flat") : `${percent(mean+depth)} @ ${+peak.toFixed(1)}°`;
-    return {
-      svg: `<svg viewBox="0 0 ${vertical ? "456 485" : "904 428"}" aria-label="${t("scan")}">${body}</svg>`,
-      legend: `<span>${tabs}</span><span>${hint}</span>`
-    };
-  }
-
-  function meter(i, z, chosen) {
-    const p = Mesh.power(z);
-    const norm = Math.sqrt(p);
-    const needle = p < 1e-16 ? "" : `<path stroke="#65efd2" stroke-linecap="round" stroke-width="1.8" d="M12 12l${8*z[0]/norm} ${-8*z[1]/norm}"/>`;
-    const details = `O${i+1} · ${percent(p,4)} · ∠${argument(z)}`;
+  function meter(i,z,chosen) {
+    const p=Mesh.power(z), norm=Math.sqrt(p);
+    const needle = p < 1e-16 ? "" : `<path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M15 15l${11*z[0]/norm} ${-11*z[1]/norm}"/>`;
+    const details = `O${i+1}, ${percent(p,4)}, ∠${argument(z)}`;
     return `<button class="reading" data-action="target" data-id="${i}" aria-label="${details}" title="${details}" aria-pressed="${chosen}">
-      <span class="spread">O${i+1}<svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" fill="none" stroke="#425463"/>
-        <path stroke="#344353" d="M12 2v20M2 12h20"/>${needle}
-      </svg></span>
-      <strong>${percent(p)}</strong><span class="meter"><span style="width:${percent(p)}"></span></span></button>`;
+      <span class="socket">O${i+1}</span><span class="meter"><span style="width:${percent(p,6)}"></span></span>
+      <strong>${percent(p)}</strong>
+      <svg viewBox="0 0 30 30" aria-hidden="true" fill="none">
+        <circle cx="15" cy="15" r="13.5" stroke="currentColor" opacity=".66"/>
+        <path d="M15 2v26M2 15h26" stroke="currentColor" opacity=".35"/>${needle}
+      </svg></button>`;
   }
-  return { icon, id, flow, matrix, scan, meter, percent };
+
+  function dial(angle) {
+    let scale="";
+    for(let a=0; a<360; a+=10) {
+      scale += `<path stroke="#694370" stroke-width="${a%90===0?2:1}" d="M45 1v${a%30===0?7:3.5}" transform="rotate(${a},45,45)"/>`;
+    }
+    return `${scale}<circle cx="45" cy="45" r="33" fill="#32183a"/>
+      <circle cx="45" cy="45" r="29" fill="none" stroke="#62466c"/>
+      <g transform="rotate(${angle},45,45)"><path d="M45 12V34" stroke="#ffea9f" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="45" cy="7" r="3" fill="#a03043"/></g>`;
+  }
+
+  function matrix({config, vertical, t, W, H}) {
+    const u=Mesh.transfer(config), z=u[config.target][config.source];
+    const width = vertical ? Math.min(W-32,H*.75) : Math.min(W*.62,H*1.56,W-238);
+    const dx=width/6, dy=vertical? Math.min(dx,(H-120)/6):(H-47)/6;
+    const x0=vertical?(W-width)/2+10:Math.max(32,(W-width)*.16), y0=36;
+    const x = j=>x0+dx*(j+.5), y=i=>y0+dy*(i+.5);
+    let body = "";
+    for(let i=0; i<6; i++){
+      body+=label(x(i),17,"I"+(i+1),config.source===i?"chosen":"");
+      body+=label(x0-17,y(i),"O"+(i+1),config.target===i?"chosen":"");
+      for(let j=0; j<6;j++) {
+        const v=u[i][j], p=Mesh.power(v);
+        const selected = i===config.target && j===config.source;
+        const shape=`x="${x0+dx*j+1.5}" y="${y0+dy*i+1.5}" width="${dx-3}" height="${dy-3}" rx="3"`;
+        body+=interactive("pair",i*6+j,`I${j+1} → O${i+1}, ${percent(p,4)}, ∠${argument(v)}`,selected);
+        body+=`<rect ${shape} fill="#ffac7d" opacity="${.065+.935*Math.sqrt(p)}"/>
+          <rect ${shape} fill="transparent" stroke="${selected?"#ffea9f":"none"}" class="hit" stroke-width="2.5"/>`;
+        body+=label(x(j),y(i)+1,percent(p,dx<54?0:1),p>.28?"dark":"strong")+"</g>";
+      }
+    }
+    const mid=vertical?W/2:(W+x0+width)/2;
+    const cy=vertical?y0+dy*6+21:H*.64;
+    if(!vertical) {
+      const r=Math.min((W-width-x0)/2-12,H*.22);
+      const a=H*.30;
+      body+=`<circle cx="${mid}" cy="${a}" r="${r}" fill="none" stroke="#866d91"/>
+        <path stroke="#866d91" d="M${mid-r} ${a}h${2*r} M${mid} ${a-r}v${2*r}"/>
+        <path stroke="#ff966b" stroke-width="3" d="M${mid} ${a}l${r*z[0]} ${-r*z[1]}"/>
+        <circle cx="${mid+r*z[0]}" cy="${a-r*z[1]}" r="4.5" fill="#ffea9f"/>`;
+    }
+    const path=`I${config.source+1} → O${config.target+1}`;
+    body+=label(mid,cy,path+"    "+percent(Mesh.power(z),4),"result");
+    body+=label(mid,cy+(vertical?24:32),`U = ${z[0].toFixed(4)} ${z[1]<0?"−":"+"} ${Math.abs(z[1]).toFixed(4)}i`,"strong");
+    body+=label(mid,cy+(vertical?47:57),`∠U = ${argument(z)}`,"strong");
+    return {svg:`<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${t("matrix")}">${body}</svg>`,
+      legend:t("matrixHint")};
+  }
+
+  function scan({config, selected, key, vertical, t, W, H}) {
+    const responses=Mesh.response(config,selected,key);
+    const {peak,mean,depth}=responses[config.target];
+    const angle=config.phases[selected][key];
+    const right=W-(vertical?86:121), bottom=H-36, left=vertical?36:50, top=62;
+    const x = a => left+a/360*(right-left);
+    const full = Math.max(.1,Math.ceil(Math.max(...responses.map(r=>r.mean+r.depth))*10-1e-9)/10);
+    const y = p => bottom-p/full*(bottom-top);
+    const summary=`I${config.source+1} → O${config.target+1}   ${percent(responses[config.target].at(angle))}`;
+    let body = label(3,16,`${id(selected)}  ${key==="theta"?"θ":"φ"} = ${+angle.toFixed(2)}°`,"strong","start")
+      + label(W-5,16,summary,"chosen","end");
+    for (let i=0;i<=5;i++) {
+      const value=full*i/5;
+      body+=label(left-6,y(value),percent(value,0),"","end")+
+        `<path stroke="#604262" d="M${left} ${y(value)}H${right}"/>`;
+    }
+    for (let a=0;a<=360;a+=vertical?90:45) {
+      body+=label(x(a),bottom+20,a+"°");
+    }
+    const order=responses.map(({at},i)=>({i, at, position:y(at(360))})).sort((a,b)=>a.position-b.position);
+    body+=label(right+(vertical?10:25),top-23,"360°","strong","start");
+    const gap=vertical?19:23;
+    let edge=top-gap;
+    for(const row of order) edge=row.textY=Math.max(edge+gap,row.position);
+    edge=bottom+gap;
+    for(const row of order.slice().reverse()) edge=row.textY=Math.min(edge-gap,row.textY);
+    const offset=vertical?10:25;
+    for (const {i,at,position,textY} of order.sort((a,b)=>Number(a.i===config.target)-Number(b.i===config.target))) {
+      const primary=config.target===i, color=primary?"#ffea9f":"#ac8cae";
+      const points=Array.from({length:181},(_,j)=>[x(j*2).toFixed(2),y(at(j*2)).toFixed(2)]);
+      body+=`<polyline points="${points.join(" ")}" fill="none" stroke="${color}" stroke-width="${primary?3:1.4}"/>
+        <path stroke="${color}" d="M${right} ${position}L${right+offset-2} ${textY}"/>`;
+      body+=label(right+offset,textY,`O${i+1}  ${percent(at(360),1)}`,primary?"chosen":"","start");
+    }
+    body+=`<path stroke="#ff966b" stroke-dasharray="4 4" d="M${x(angle)} ${top}V${bottom}"/>
+      <circle cx="${x(angle)}" cy="${y(responses[config.target].at(angle))}" r="6" fill="#ff966b" stroke="#2d1836" stroke-width="2"/>
+      <rect data-scan="angle" x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" fill="transparent" style="cursor:crosshair"/>`;
+    const keys=["theta","phi"].map((k,i)=>
+      `<button data-key="${k}" aria-pressed="${key===k}" class="${key===k?"on":""}">${i?"φ":"θ"} ${id(selected)}</button>`).join("");
+    const hint=peak===null?t("flat"):`<button class="peak" data-peak="${peak}">${t("peak")} ${+peak.toFixed(1)}° (${percent(mean+depth,1)})</button>`;
+    return { svg:`<svg viewBox="0 0 ${W} ${H}" aria-label="${t("scan")}">${body}</svg>`,
+      legend:`<span>${keys}</span>${hint}` };
+  }
+  return { icon, id, flow, matrix, scan, meter, dial, percent };
 })();

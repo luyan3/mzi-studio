@@ -1,10 +1,10 @@
 # MZI Studio
 
-**[Launch the mesh · 在线调控光路](https://luyan3.github.io/mzi-studio/)**
+[Open MZI Studio](https://luyan3.github.io/mzi-studio/)　[中文上手指南](#中文上手指南)
 
-Steer a coherent beam through a **6 × 6 mesh of Mach–Zehnder interferometers**. Tune one phase, watch both arms of each cell, and see how the complex field at any output changes.
+Input I3 is on. Follow its light to O5, then drag M07 left or right. A single phase shifter changes where power goes in this **6 × 6 mesh of Mach–Zehnder interferometers**.
 
-一个可以离线运行的硅光干涉仪实验台。调节 15 个 MZI 的相位，观察相干干涉、端口功率和分光误差对光路的影响。[中文上手指南](#中文上手指南)
+六路波导连接着 15 个干涉仪。打开后，光从 I3 进入。左右拖动 M07，沿着波导看 O5 收到的功率怎么变。
 
 ![MZI Studio showing light entering I3 and spreading through a six-layer mesh, with M07 selected and 42.01% of the input power reaching O5](docs/studio.png)
 
@@ -14,6 +14,8 @@ Download the repository as a ZIP, extract it, and open [index.html](index.html) 
 
 Use **中文** or **EN** to switch languages. On a phone, light travels from top to bottom. On a larger screen, it travels from left to right.
 
+Drag a cell horizontally to adjust θ, or hold Shift while dragging for φ. Drag a dial up or down to turn it. For precise settings, type a value in degrees or use the arrow keys on either slider.
+
 ## Two experiments
 
 ### Change the output while holding the splitter ratio fixed
@@ -21,7 +23,7 @@ Use **中文** or **EN** to switch languages. On a phone, light travels from top
 1. Reset with the circular arrow. Input **I3** illuminates the mesh and **O5** receives **42.01%** of the launched power.
 2. Keep M07 at θ = 76°. Change φ from 75° to 180° using the number box.
 3. O5 now receives **9.77%**. The isolated MZI's bar fraction stays at **37.9%**. Both input lanes of M07 carry light, so their relative phase changes the interference at the outputs.
-4. Open **Phase sweep**, pick φ and click the plot to explore other angles. The green curve follows the target output. The gray curves show the other outputs.
+4. Open **Phase sweep**, pick φ and click the plot to explore other angles. The yellow curve follows O5. Its end label shows the value at 360°. The orange marker shows the current angle. **Set peak** changes only φ to maximize O5 for this sweep.
 
 ### Find a route that splitter imbalance cannot fully recover
 
@@ -33,10 +35,10 @@ Use **中文** or **EN** to switch languages. On a phone, light travels from top
 
 | Control | Interpretation |
 | --- | --- |
-| Light paths | Trace brightness and width increase with power on a nonlinear scale. The moving dots mark direction only. Pause them with the playback button. |
+| Light paths | Trace brightness and width increase with power on a nonlinear scale. Use the play button to show direction markers. Their speed is illustrative. |
 | Phase shifters | θ acts on the upper internal arm. φ acts on the upper input. A lane readout shows actual power before and after the selected MZI, relative to the launched power. |
 | Cross, 50/50, Bar | Set θ for maximum cross power, equal power or full bar power for a single illuminated input. The 50/50 shortcut adjusts to the current coupler ratio. |
-| Matrix | Each column launches a different input. Each row measures one output. Select an entry to inspect the complex amplitude, argument and power. |
+| Matrix | Each column launches a different input. Each row measures one output. Select an entry to read its complex amplitude, argument and power. The large-screen view also plots that amplitude in the complex plane. |
 | Phase sweep | Vary one angle while holding all other settings fixed. A flat response means the chosen phase has no measurable effect on target power in this configuration. |
 | Output power | Each needle shows the phase relative to the source, positive counterclockwise from the right. A missing needle indicates power below $10^{-16}$ of the input. |
 | Optimize route | Optimize the chosen source and target. Use **Undo** or Ctrl/Cmd+Z to return to the previous circuit. |
@@ -93,10 +95,12 @@ console.log(mesh.efficiency(result.config)); // ≈ 0.6240321451
 
 ## 中文上手指南
 
-下载并解压仓库，保留文件夹结构，双击 `index.html` 即可离线使用。右上角可切换中英文。手机上光从上向下传播，电脑上从左向右传播。
+下载并解压仓库，保留文件夹结构，双击 `index.html` 即可离线使用。右上角可切换中英文。手机上光从上向下传播，电脑上从左向右传播。输出端的小指针表示相对于光源的相位。
+
+左右拖动干涉仪可调上臂相位 θ。按住 Shift 再拖动，调的是输入相位 φ。也可以上下拖动旋钮，用方向键移动滑块，或在数字框内输入角度。
 
 - **看干涉**　复位后选择 M07，保持 θ = 76°，将 φ 从 75° 调到 180°。单个器件的直通比例保持 37.9%，而整个网络 O5 的输出从 42.01% 降到 9.77%。原因是 M07 的两路输入发生相干叠加。
-- **扫相位**　选择目标输出，进入相位扫描。绿色曲线对应目标端口，灰线表示其余五个端口。点击图内任意位置即可设置角度。输出端的小指针表示相对于光源的相位。
+- **扫相位**　选中一个输出端口，打开“相位扫描”。黄色曲线对应目标端口，曲线末端标的是 360° 时的读数。橙色圆点跟随当前角度。点“调到峰值”可让这个端口尽量亮，只改变选中的一个相位。
 - **试分光误差**　在矩阵中选择左下角的 I1 → O6，点击优化光路。理想分光时可达到 100%。点击图上方的 50/50，将定向耦合器交叉功率设为 65%。再次优化，此时五次交叉决定的功率上限为 62.40%。
 - **保存结果**　保存、打开使用本地 JSON 文件，CSV 导出含实部、虚部、功率占比及相位的完整传输矩阵。
 

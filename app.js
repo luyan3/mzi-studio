@@ -2,11 +2,13 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const labels = {
-    tagline: ["Silicon photonics", "硅光子学"],
-    guide: ["Quick guide", "使用指南"],
+    tagline: ["Six-port interferometer", "六端口干涉仪"],
+    guide: ["Guide", "用法"],
     load: ["Open", "打开"],
     save: ["Save", "保存"],
-    title: ["Interferometer mesh", "干涉仪网络"],
+    lanes: ["Lane power", "两路功率"],
+    total: ["Output sum", "总输出"],
+    peak: ["Set peak", "调到峰值"],
     preset: ["Phase preset", "相位预设"],
     interference: ["Interference", "多路干涉"],
     balanced: ["All θ = 90°", "全部 θ = 90°"],
@@ -20,7 +22,7 @@
     flow: ["Light paths", "光路"],
     matrix: ["Matrix", "矩阵"],
     scan: ["Phase sweep", "相位扫描"],
-    device: ["Directional couplers", "定向耦合器"],
+    device: ["Couplers", "耦合器"],
     pause: ["Pause motion", "暂停流动效果"],
     play: ["Play motion", "开启流动效果"],
     prev: ["Previous MZI", "上一个干涉仪"],
@@ -38,11 +40,11 @@
     target: ["Output", "输出"],
     efficiency: ["Target power", "目标端口功率"],
     tune: ["Optimize route", "优化光路"],
-    model: ["Lossless model · 15 MZIs · 1 mW input", "无损模型 · 15 个 MZI · 输入功率 1 mW"],
+    model: ["1 mW in, lossless model", "输入 1 mW，无损模型"],
     hint: ["Select an output to change the routing target.", "点击输出端口可更改寻路目标"],
     deviceInfo: [
-      "All 30 directional couplers share one cross-power ratio. Move away from 50% to see how splitter imbalance limits switching. The mesh stays lossless.",
-      "30 个定向耦合器使用相同的交叉功率占比。调整至偏离 50% 可观察分光不均衡对开关性能的影响。整个网络仍然无损。"
+      "All 30 couplers use the same cross-power fraction. Try 65%, then optimize I1 → O6. Five crossings limit O6 to 62.40% of the input.",
+      "30 个定向耦合器共用一个分光比。试试把交叉功率设为 65%，再优化 I1 到 O6 的光路。这条路径必须经过五次交叉，O6 最多能收到输入功率的 62.40%。"
     ],
     coupling: ["Cross power k", "交叉功率占比 k"],
     ideal: ["Restore 50/50", "恢复均分"],
@@ -51,9 +53,10 @@
     light: ["Optical power", "光功率"],
     dark: ["Dark path", "暗光路"],
     choice: ["Selected MZI", "选中单元"],
-    flowHint: ["Select a cell to tune it", "点击单元调节相位"],
+    flowHint: ["Drag a cell to tune θ. Hold Shift for φ.", "左右拖动单元调 θ，按住 Shift 拖动调 φ。"],
+    flowMobile: ["Tap a cell to tune its phases.", "点选干涉仪，再调下方的两个相位。"],
     pairHint: ["Pick a route in the grid", "点击网格选择光路"],
-    matrixHint: ["|U|² · Columns are inputs, rows are outputs", "|U|² · 每列为一个输入，每行为一个输出"],
+    matrixHint: ["|U|² by input (column) and output (row)", "功率 |U|²，列为输入，行为输出。"],
     flat: ["Flat response", "响应恒定"],
     held: ["No improvement found", "未找到更高功率"],
     path: ["Bar/cross route", "直通与交叉路径"],
@@ -64,26 +67,26 @@
   };
   const help = [
     [
-      ["Follow a beam", "Choose one input I1–I6. Brighter traces carry more power. Moving dots indicate direction only. The needles below show output phase relative to the input."],
-      ["Change an interferometer", "Select a cell and adjust θ on its upper arm or φ before its first coupler. Bar and cross percentages describe one isolated cell with one illuminated input. Two incident fields can interfere."],
-      ["Inspect a route", "Choose an output O1–O6 or select a matrix entry. Phase sweep plots all six outputs against one angle. The selected output is green. Click the graph to try an angle."],
-      ["Optimize", "Optimize route changes the mesh to concentrate power at the chosen output. Undo restores the previous configuration. Try moving the couplers away from 50/50 to limit the attainable cross power."],
-      ["Keep the circuit", "Save and Open use local JSON files. CSV exports all 36 complex matrix entries. The single-frequency model omits loss, dispersion, noise and heater crosstalk."]
+      ["Light enters I3", "The six outputs share 1 mW. Wider, brighter paths carry more power. At each output the needle shows phase relative to the input, counterclockwise from the right. Play adds direction markers."],
+      ["Try M07", "Keep θ at 76°. Change φ from 75° to 180°. O5 falls from 42.01% to 9.77%. The same cell still sends 37.9% straight through when lit on just one input. In this mesh both inputs carry light."],
+      ["Set the phase", "Drag a cell horizontally for the upper-arm phase θ. Hold Shift to adjust the upper input φ. You can also drag either dial vertically, use the sliders or enter degrees. The two rows show power before and after the selected cell."],
+      ["Choose a route", "Select an input and an output, or choose one entry in Matrix. In Phase sweep, click a point or use Set peak to tune the selected angle. Optimize route can change every phase. Undo restores the previous circuit."],
+      ["Keep your settings", "Open and Save use local JSON files. CSV exports all 36 complex transfer coefficients. The model uses one frequency and ignores loss, dispersion, noise and heater crosstalk."]
     ],
     [
-      ["跟踪光束", "选择 I1 至 I6 中的一个输入。波导越亮，光功率越大。移动光点仅表示传播方向。输出功率旁的指针显示输出相对于输入的相位。"],
-      ["调节干涉仪", "点击单元，可调节上臂相位 θ 和第一个耦合器前的输入相位 φ。直通与交叉比例适用于单输入的独立单元。两个输入同时有光时还会产生相干干涉。"],
-      ["观察光路", "选择 O1 至 O6 中的目标端口，也可在矩阵中直接选择输入和输出。相位扫描显示单个角度变化时各输出端的功率，绿色曲线表示目标端口。点击曲线图即可设置角度。"],
-      ["优化光路", "使用优化光路功能可将功率尽量集中到目标端口。撤销可恢复原配置。试着将耦合器分光比调离 50/50，观察交叉功率上限如何变化。"],
-      ["保存设置", "保存与打开操作使用本地 JSON 文件。CSV 文件包含 36 个复数矩阵元。此模型采用单频光，忽略损耗、色散、噪声与热串扰。"]
+      ["光从 I3 进入", "输入功率为 1 mW。波导越亮、线条越宽，通过的光功率就越大。输出端的指针表示相对于输入光的相位，从水平向右开始逆时针计角。播放时的小光点只表示传播方向。"],
+      ["试试调 M07", "保持 θ 为 76°，把 φ 从 75° 改到 180°。O5 的读数会从 42.01% 降到 9.77%。单独从一端照亮 M07 时，它的直通比例仍是 37.9%。在当前网络里，M07 的两个输入都有光，改变相对相位就会改变干涉结果。"],
+      ["改一个相位", "左右拖动单元调上臂相位 θ，按住 Shift 拖动调输入相位 φ。也可以上下拖动旋钮、移动滑块，或直接输入角度。“两路功率”列出光通过选中单元前后的功率占比。"],
+      ["把光送到指定端口", "点选输入和输出，也可以在矩阵里选一个格子。相位扫描图中，点曲线图可试一个角度，点“调到峰值”只改变当前相位。“优化光路”可以改动整个网络，点撤销可回到上一步。"],
+      ["保存电路", "保存和打开使用本地 JSON 文件。CSV 包含 36 个复数传输系数。模型采用单频光，忽略损耗、色散、噪声和热串扰。"]
     ]
   ];
-  const narrow = matchMedia("(max-width: 620px)");
+  const narrow = matchMedia("(max-width: 730px)");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let language = navigator.language.toLowerCase().startsWith("zh") ? 1 : 0;
   const t = key => labels[key][language];
   let config = Mesh.preset("interference");
-  let preset = "interference", selected = 6, tab = "flow", key = "theta", motion = !reduced.matches;
+  let preset = "interference", selected = 6, tab = "flow", key = "theta", motion = false;
   let undo = [], toastTimer;
   const tabs = ["flow", "matrix", "scan"];
   function describe(el, value) {
@@ -135,14 +138,17 @@
     const { theta } = config.phases[selected];
     const active = document.activeElement.dataset;
     const focus = active.action ? `#${document.activeElement.closest("#plot, #meters").id} [data-action="${active.action}"][data-id="${active.id}"]` :
-      active.key ? `[data-key="${active.key}"]` : null;
+      active.key ? `[data-key="${active.key}"]` : active.peak ? "[data-peak]" : null;
     $("preset").value = preset;
     $("undo").disabled = undo.length === 0;
     $("selected").textContent = View.id(selected);
     for (const prop of ["theta", "phi"]) {
       const angle = config.phases[selected][prop];
       setRange(prop, angle);
-      $(prop+"Num").value = +angle.toFixed(3);
+      $(prop+"Dial").innerHTML = View.dial(angle);
+      const field=$(prop+"Num");
+      field.value = +angle.toFixed(3);
+      field.parentElement.classList.toggle("precise",field.value.length>5);
     }
     const k = +(100 * config.k).toFixed(1);
     setRange("k", k);
@@ -168,9 +174,13 @@
     $("meters").innerHTML = result.out.map((z,i) => View.meter(i, z, config.target === i)).join("");
     tabs.forEach(id => $(id).setAttribute("aria-pressed", tab===id));
     $("motion").disabled = tab !== "flow";
+    $("motion").setAttribute("aria-pressed",String(motion));
     $("motion").innerHTML = View.icon(motion ? "pause" : "play");
     describe($("motion"), t(motion ? "pause" : "play"));
-    const { svg, legend } = View[tab]({ config, result, selected, motion, key, t, vertical: narrow.matches });
+    $("figureName").textContent = t(tab) + ", I" + (1+config.source) + " → O" +
+      (1+config.target) + " " + $("score").textContent + ", " + t("outputs") + " " + $("total").textContent;
+    const W = $("plot").clientWidth, H = $("plot").clientHeight;
+    const { svg, legend } = View[tab]({ config, result, selected, motion, key, t, vertical: narrow.matches, W, H });
     $("plot").innerHTML = svg;
     $("legend").innerHTML = legend;
     if (focus) document.querySelector(focus)?.focus({ preventScroll: true });
@@ -234,7 +244,7 @@
   };
   $("motion").onclick = () => { motion = !motion; update(); };
   narrow.addEventListener("change", update);
-  reduced.addEventListener("change", () => { motion = !reduced.matches; update(); });
+  reduced.addEventListener("change", () => { if (reduced.matches) motion = false; update(); });
   tabs.forEach(id => { $(id).onclick = () => { tab = id; update(); }; });
   $("prev").onclick = () => choose("cell", (selected + Mesh.cells.length - 1) % Mesh.cells.length);
   $("next").onclick = () => choose("cell", (selected + 1) % Mesh.cells.length);
@@ -277,6 +287,10 @@
     const item = e.target.closest("[data-action]");
     if (item) choose(item.dataset.action, +item.dataset.id);
     if (e.target.dataset.key) { key = e.target.dataset.key; update(); }
+    if (e.target.dataset.peak) {
+      remember();
+      setControl(key,+e.target.dataset.peak);
+    }
     if (e.target.dataset.scan) {
       const { left, width } = e.target.getBoundingClientRect();
       remember();
@@ -318,6 +332,54 @@
     }));
     download(lines.join("\r\n") + "\r\n", "mzi-transfer.csv", "text/csv");
   };
+  // Capture on the stable surface. The optical drawing is replaced after every edit.
+  function drag(handle, cell) {
+    let start;
+    handle.onpointerdown = e => {
+      if (e.button!==0 || !e.isPrimary) return;
+      const node = e.target.closest('[data-action="cell"]');
+      if (cell && !node) return;
+      const index = cell ? +node.dataset.id : selected;
+      const prop = cell ? (e.shiftKey ? "phi" : "theta") : handle.id.slice(0,-4);
+      start = {id:e.pointerId,x:e.clientX,y:e.clientY,index,prop,
+        value:config.phases[index][prop],changed:false};
+      if (cell) node.focus({preventScroll:true});
+      else $(prop).focus({preventScroll:true});
+      handle.setPointerCapture(e.pointerId);
+    };
+    handle.onpointermove = e => {
+      if (start?.id!==e.pointerId) return;
+      const delta = cell ? e.clientX-start.x : start.y-e.clientY;
+      if (!start.changed && Math.abs(delta)<3) return;
+      if (!start.changed) {
+        start.changed=true;
+        remember();
+        selected=start.index;
+      }
+      const value=start.value+delta*(cell?1.5:2);
+      setControl(start.prop,Math.max(0,Math.min(360,Math.round(value*10)/10)));
+    };
+    handle.onpointerup = e => {
+      if (start?.id!==e.pointerId) return;
+      if (cell && !start.changed) choose("cell",start.index);
+      start=null;
+    };
+    handle.onlostpointercapture = handle.onpointercancel = () => { start=null; };
+  }
+  drag($("plot"),true);
+  drag($("thetaDial"),false);
+  drag($("phiDial"),false);
   translate();
   update();
+  let size = "";
+  new ResizeObserver(([entry]) => {
+    const dim = entry.contentRect.width+"x"+entry.contentRect.height;
+    if (size !== dim) {
+      size=dim;
+      const active = document.activeElement;
+      const editing = active.matches('input[type=number]') ? active.value : null;
+      update();
+      if (editing !== null) active.value = editing;
+    }
+  }).observe($("plot"));
 })();
