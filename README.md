@@ -33,6 +33,8 @@ Drag a cell horizontally to adjust θ, or hold Shift while dragging for φ. Drag
 
 [Why can O5 reach 100% when O6 stops at 62.40%?](https://github.com/luyan3/mzi-studio/issues/1) · 只换一个输出端口，功率上限差在哪？
 
+**Send the light back.** In the [Simphony example](examples/simphony), driving the six outputs in reverse returns just 6.68% to I5. Negating their phases while keeping every source power fixed returns 100% in this lossless model.
+
 ## Reading the display
 
 | Control | Interpretation |
