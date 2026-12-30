@@ -31,6 +31,8 @@ Drag a cell horizontally to adjust θ, or hold Shift while dragging for φ. Drag
 2. Click the **50/50** device control above the plot. Set the cross-power ratio to 65%, close the dialog and optimize again.
 3. The maximum is now **62.40%**. I1 → O6 has just one path in six layers. It needs five consecutive crossings, each transmitting at most $4(0.65)(0.35)=0.91$ of its incident power. The resulting bound is $0.91^5$. Check the output sum to see where the rest of the light went.
 
+[Why can O5 reach 100% when O6 stops at 62.40%?](https://github.com/luyan3/mzi-studio/issues/1) · 只换一个输出端口，功率上限差在哪？
+
 ## Reading the display
 
 | Control | Interpretation |
